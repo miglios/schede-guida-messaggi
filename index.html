@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://gist.githubusercontent.com; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://gist.githubusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>La tua guida</title>
 <style>
@@ -14,17 +14,25 @@
 *{ box-sizing:border-box; }
 body{ margin:0; min-height:100vh; padding:20px 16px; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, Roboto, sans-serif; }
 main{ max-width:560px; margin:0 auto; padding:22px 20px; background:var(--card); border:2px solid var(--line); border-radius:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
+header{ max-width:560px; margin:0 auto 12px; text-align:center; font-weight:900; font-size:22px; letter-spacing:.02em; }
+header:empty{ display:none; }
+main.pic{ max-width:1100px; white-space:normal; padding:10px; text-align:center; }
+main.pic h1{ font-size:20px; margin:6px 0 10px; }
+main.pic img{ width:100%; height:auto; display:block; border-radius:12px; background:#fff; }
+main.pic button{ margin:12px auto 4px; font:inherit; font-weight:800; padding:10px 20px; border-radius:14px; border:2px solid var(--line); background:var(--bg); color:var(--ink); }
+main.pic p{ font-size:14px; opacity:.75; margin:6px 0 2px; }
 main a{ color:#2563EB; font-weight:600; }
 @media (prefers-color-scheme:dark){ main a{ color:#7FB0FF; } }
 </style>
 </head>
 <body>
+<header id="h"></header>
 <main id="m" aria-live="polite">Caricamento…</main>
 <noscript>Per leggere il messaggio serve JavaScript.</noscript>
 <script>
 // Il messaggio è cifrato in un Gist segreto; la chiave è solo nel link, dopo il #, e non viene mai inviata.
 (function(){
-  var el = document.getElementById('m');
+  var el = document.getElementById('m'), hd = document.getElementById('h');
   function bytes(b){ var s = atob(b.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')), u = new Uint8Array(s.length); for(var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   // testo con i link http(s) cliccabili, costruito con nodi DOM (niente HTML dal messaggio)
   function show(s){
@@ -38,6 +46,33 @@ main a{ color:#2563EB; font-weight:600; }
     }
     el.appendChild(document.createTextNode(s.slice(i)));
   }
+  // formato 2 (JSON): { v:2, h: intestazione, text } per i messaggi, { v:2, h, t: titolo, img: data URL } per gli schemi
+  function render(s){
+    var o = null;
+    if(s.charAt(0) === '{'){ try{ o = JSON.parse(s); }catch(e){ o = null; } }
+    if(!o || o.v !== 2){ show(s); return; }
+    hd.textContent = typeof o.h === 'string' ? o.h : '';
+    if(typeof o.img === 'string' && /^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(o.img)){
+      el.className = 'pic'; el.textContent = '';
+      document.title = (o.t || 'Schema') + (o.h ? ' · ' + o.h : '');
+      var h1 = document.createElement('h1'); h1.textContent = o.t || ''; el.appendChild(h1);
+      var im = document.createElement('img'); im.src = o.img; im.alt = o.t || 'Schema'; el.appendChild(im);
+      if(/^data:image\/svg/.test(o.img)){
+        // ogni «Rivedi» crea un'immagine nuova (URL blob diverso): l'animazione riparte da zero
+        var raw = bytes(o.img.split(',')[1]), last = '';
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '↻ Rivedi dall’inizio';
+        b.onclick = function(){
+          var n = im.cloneNode(); if(last) URL.revokeObjectURL(last);
+          last = n.src = URL.createObjectURL(new Blob([raw], { type: 'image/svg+xml' }));
+          im.parentNode.replaceChild(n, im); im = n;
+        };
+        el.appendChild(b);
+      }
+      var p = document.createElement('p'); p.textContent = 'Gira il telefono in orizzontale per vederlo più grande; puoi anche allargare con due dita.'; el.appendChild(p);
+      return;
+    }
+    show(typeof o.text === 'string' ? o.text : '');
+  }
   function load(){
     var p = location.hash.slice(1).split('.'), own = p[2] || 'miglios';
     if(!/^[0-9a-f]{20,40}$/.test(p[0]) || !/^[\w-]{22}$/.test(p[1] || '') || !/^[\w-]+$/.test(own)){ el.textContent = 'Link non valido: inquadra di nuovo il codice QR.'; return; }
@@ -49,7 +84,7 @@ main a{ color:#2563EB; font-weight:600; }
       var d = bytes(t);
       return crypto.subtle.importKey('raw', bytes(p[1]), 'AES-GCM', false, ['decrypt']).then(function(k){
         return crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, k, d.subarray(12));
-      }).then(function(b){ show(new TextDecoder().decode(b)); });
+      }).then(function(b){ render(new TextDecoder().decode(b)); });
     }).catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
   }
   addEventListener('hashchange', load);
