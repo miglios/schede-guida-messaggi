@@ -14,6 +14,8 @@
 *{ box-sizing:border-box; }
 body{ margin:0; min-height:100vh; padding:20px 16px; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, Roboto, sans-serif; }
 main{ max-width:560px; margin:0 auto; padding:22px 20px; background:var(--card); border:2px solid var(--line); border-radius:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
+main a{ color:#2563EB; font-weight:600; }
+@media (prefers-color-scheme:dark){ main a{ color:#7FB0FF; } }
 </style>
 </head>
 <body>
@@ -24,6 +26,18 @@ main{ max-width:560px; margin:0 auto; padding:22px 20px; background:var(--card);
 (function(){
   var el = document.getElementById('m');
   function bytes(b){ var s = atob(b.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')), u = new Uint8Array(s.length); for(var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  // testo con i link http(s) cliccabili, costruito con nodi DOM (niente HTML dal messaggio)
+  function show(s){
+    el.textContent = '';
+    var re = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'»]/g, i = 0, m;
+    while((m = re.exec(s))){
+      el.appendChild(document.createTextNode(s.slice(i, m.index)));
+      var a = document.createElement('a');
+      a.href = m[0]; a.textContent = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      el.appendChild(a); i = m.index + m[0].length;
+    }
+    el.appendChild(document.createTextNode(s.slice(i)));
+  }
   function load(){
     var p = location.hash.slice(1).split('.'), own = p[2] || 'miglios';
     if(!/^[0-9a-f]{20,40}$/.test(p[0]) || !/^[\w-]{22}$/.test(p[1] || '') || !/^[\w-]+$/.test(own)){ el.textContent = 'Link non valido: inquadra di nuovo il codice QR.'; return; }
@@ -35,7 +49,7 @@ main{ max-width:560px; margin:0 auto; padding:22px 20px; background:var(--card);
       var d = bytes(t);
       return crypto.subtle.importKey('raw', bytes(p[1]), 'AES-GCM', false, ['decrypt']).then(function(k){
         return crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, k, d.subarray(12));
-      }).then(function(b){ el.textContent = new TextDecoder().decode(b); });
+      }).then(function(b){ show(new TextDecoder().decode(b)); });
     }).catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
   }
   addEventListener('hashchange', load);
