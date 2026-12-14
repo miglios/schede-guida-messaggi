@@ -21,6 +21,7 @@ main.pic h1{ font-size:20px; margin:6px 0 10px; }
 main.pic img{ width:100%; height:auto; display:block; border-radius:12px; background:#fff; }
 main.pic button{ margin:12px auto 4px; font:inherit; font-weight:800; padding:10px 20px; border-radius:14px; border:2px solid var(--line); background:var(--bg); color:var(--ink); }
 main.pic p{ font-size:14px; opacity:.75; margin:6px 0 2px; }
+main + main{ margin-top:14px; }
 main a{ color:#2563EB; font-weight:600; }
 @media (prefers-color-scheme:dark){ main a{ color:#7FB0FF; } }
 </style>
@@ -46,32 +47,45 @@ main a{ color:#2563EB; font-weight:600; }
     }
     el.appendChild(document.createTextNode(s.slice(i)));
   }
-  // formato 2 (JSON): { v:2, h: intestazione, text } per i messaggi, { v:2, h, t: titolo, img: data URL } per gli schemi
+  var IMG_RE = /^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/;
+  // un'immagine con titolo (schema animato o disegno) in un riquadro
+  function pic(box, t, src){
+    box.className = 'pic'; box.textContent = '';
+    var h1 = document.createElement('h1'); h1.textContent = t || ''; box.appendChild(h1);
+    var im = document.createElement('img'); im.src = src; im.alt = t || 'Schema'; box.appendChild(im);
+    if(/^data:image\/svg/.test(src)){
+      // ogni «Rivedi» crea un'immagine nuova (URL blob diverso): l'animazione riparte da zero
+      var raw = bytes(src.split(',')[1]), last = '';
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = '↻ Rivedi dall’inizio';
+      b.onclick = function(){
+        var n = im.cloneNode(); if(last) URL.revokeObjectURL(last);
+        last = n.src = URL.createObjectURL(new Blob([raw], { type: 'image/svg+xml' }));
+        im.parentNode.replaceChild(n, im); im = n;
+      };
+      box.appendChild(b);
+    }
+    var p = document.createElement('p'); p.textContent = 'Gira il telefono in orizzontale per vederlo più grande; puoi anche allargare con due dita.'; box.appendChild(p);
+  }
+  // formato 2 (JSON): { v:2, h: intestazione, text, att: [{ t, img }] } per i messaggi (con tavole e disegni della guida),
+  // { v:2, h, t: titolo, img: data URL } per gli schemi
   function render(s){
     var o = null;
     if(s.charAt(0) === '{'){ try{ o = JSON.parse(s); }catch(e){ o = null; } }
     if(!o || o.v !== 2){ show(s); return; }
     hd.textContent = typeof o.h === 'string' ? o.h : '';
-    if(typeof o.img === 'string' && /^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(o.img)){
-      el.className = 'pic'; el.textContent = '';
+    if(typeof o.img === 'string' && IMG_RE.test(o.img)){
       document.title = (o.t || 'Schema') + (o.h ? ' · ' + o.h : '');
-      var h1 = document.createElement('h1'); h1.textContent = o.t || ''; el.appendChild(h1);
-      var im = document.createElement('img'); im.src = o.img; im.alt = o.t || 'Schema'; el.appendChild(im);
-      if(/^data:image\/svg/.test(o.img)){
-        // ogni «Rivedi» crea un'immagine nuova (URL blob diverso): l'animazione riparte da zero
-        var raw = bytes(o.img.split(',')[1]), last = '';
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = '↻ Rivedi dall’inizio';
-        b.onclick = function(){
-          var n = im.cloneNode(); if(last) URL.revokeObjectURL(last);
-          last = n.src = URL.createObjectURL(new Blob([raw], { type: 'image/svg+xml' }));
-          im.parentNode.replaceChild(n, im); im = n;
-        };
-        el.appendChild(b);
-      }
-      var p = document.createElement('p'); p.textContent = 'Gira il telefono in orizzontale per vederlo più grande; puoi anche allargare con due dita.'; el.appendChild(p);
+      pic(el, o.t, o.img);
       return;
     }
     show(typeof o.text === 'string' ? o.text : '');
+    var prev = el;
+    (Array.isArray(o.att) ? o.att : []).forEach(function(a){
+      if(!a || typeof a.img !== 'string' || !IMG_RE.test(a.img)) return;
+      var box = document.createElement('main');
+      prev.parentNode.insertBefore(box, prev.nextSibling); prev = box;
+      pic(box, typeof a.t === 'string' ? a.t : '', a.img);
+    });
   }
   function load(){
     var p = location.hash.slice(1).split('.'), own = p[2] || 'miglios';
