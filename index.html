@@ -90,7 +90,10 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
       pic(el, o.t, o.img);
       return;
     }
-    show(typeof o.text === 'string' ? o.text : '');
+    var tx = typeof o.text === 'string' ? o.text : '';
+    // testo spento dall'istruttore: resta solo il resto (tavole, tappe, prossime guide)
+    if(!tx.trim() && (o.ms || o.ag || (Array.isArray(o.att) && o.att.length))) el.style.display = 'none';
+    else show(tx);
     var prev = el;
     (Array.isArray(o.att) ? o.att : []).forEach(function(a){
       if(!a || typeof a.img !== 'string' || !IMG_RE.test(a.img)) return;
@@ -154,7 +157,7 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
   }
   function load(){
     document.querySelectorAll('main + main').forEach(function(x){ x.remove(); });
-    el.className = ''; el.textContent = 'Caricamento…';
+    el.className = ''; el.style.display = ''; el.textContent = 'Caricamento…';
     gistOpen(location.hash.slice(1), 'Questo messaggio non è più disponibile.').then(render)
       .catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
   }
