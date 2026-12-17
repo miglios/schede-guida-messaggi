@@ -23,6 +23,18 @@ main.pic button{ margin:12px auto 4px; font:inherit; font-weight:800; padding:10
 main.pic p{ font-size:14px; opacity:.75; margin:6px 0 2px; }
 main + main{ margin-top:14px; }
 main a{ color:#2563EB; font-weight:600; }
+main.box{ white-space:normal; }
+main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
+.tp{ position:relative; padding:0 0 14px 26px; }
+.tp:before{ content:''; position:absolute; left:6px; top:8px; bottom:-8px; width:3px; background:var(--line); }
+.tp:last-child:before{ display:none; }
+.tp:after{ content:''; position:absolute; left:0; top:6px; width:15px; height:15px; border-radius:50%; background:#2563EB; }
+.tp.x:after{ background:#16A34A; }
+.tp b{ display:block; font-size:16px; }
+.tp i{ font-style:normal; font-size:14px; opacity:.7; margin-left:6px; font-weight:700; }
+.tp ul{ margin:4px 0 0; padding-left:20px; font-size:16px; }
+.ag{ white-space:pre-wrap; }
+.ag small{ display:block; margin-top:10px; font-size:14px; opacity:.7; }
 @media (prefers-color-scheme:dark){ main a{ color:#7FB0FF; } }
 </style>
 </head>
@@ -66,7 +78,7 @@ main a{ color:#2563EB; font-weight:600; }
     }
     var p = document.createElement('p'); p.textContent = 'Gira il telefono in orizzontale per vederlo più grande; puoi anche allargare con due dita.'; box.appendChild(p);
   }
-  // formato 2 (JSON): { v:2, h: intestazione, text, att: [{ t, img }] } per i messaggi (con tavole e disegni della guida),
+  // formato 2 (JSON): { v:2, h: intestazione, text, att: [{ t, img }], ms: tappe, ag: Gist delle prossime guide } per i messaggi (con tavole e disegni della guida),
   // { v:2, h, t: titolo, img: data URL } per gli schemi
   function render(s){
     var o = null;
@@ -86,20 +98,65 @@ main a{ color:#2563EB; font-weight:600; }
       prev.parentNode.insertBefore(box, prev.nextSibling); prev = box;
       pic(box, typeof a.t === 'string' ? a.t : '', a.img);
     });
+    tappe(o.ms);
+    prossime(o.ag);
   }
-  function load(){
-    var p = location.hash.slice(1).split('.'), own = p[2] || 'miglios';
-    if(!/^[0-9a-f]{20,40}$/.test(p[0]) || !/^[\w-]{22}$/.test(p[1] || '') || !/^[\w-]+$/.test(own)){ el.textContent = 'Link non valido: inquadra di nuovo il codice QR.'; return; }
-    fetch('https://gist.githubusercontent.com/' + own + '/' + p[0] + '/raw/m.txt?t=' + Date.now(), { cache: 'no-store' }).then(function(r){
-      if(r.status === 404) throw 'Questo messaggio non è più disponibile.';
-      if(!r.ok) throw 'Messaggio non raggiungibile ora: riprova tra poco.';
+  // un riquadro in fondo alla pagina
+  function addBox(t){
+    var box = document.createElement('main'); box.className = 'box';
+    var last = document.querySelectorAll('main'); last = last[last.length - 1];
+    last.parentNode.insertBefore(box, last.nextSibling);
+    var h2 = document.createElement('h2'); h2.textContent = t; box.appendChild(h2);
+    return box;
+  }
+  // le tappe del percorso: [{ d: data, g: giorni dalla prima guida, l: [voci], x: esame }]
+  function tappe(ms){
+    if(!Array.isArray(ms) || !ms.length) return;
+    var box = addBox('Le tappe del tuo percorso');
+    ms.forEach(function(r){
+      if(!r || typeof r.d !== 'string') return;
+      var it = document.createElement('div'); it.className = 'tp' + (r.x ? ' x' : '');
+      var b = document.createElement('b'); b.textContent = r.d;
+      if(typeof r.g === 'string' && r.g){ var g = document.createElement('i'); g.textContent = r.g; b.appendChild(g); }
+      it.appendChild(b);
+      var l = Array.isArray(r.l) ? r.l.filter(function(x){ return typeof x === 'string'; }) : [];
+      if(l.length){ var ul = document.createElement('ul'); l.forEach(function(x){ var li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }); it.appendChild(ul); }
+      box.appendChild(it);
+    });
+  }
+  // le prossime guide: un altro Gist cifrato, aggiornato dall'app quando cambiano gli appuntamenti
+  function prossime(q){
+    if(typeof q !== 'string' || !q) return;
+    var box = addBox('Le tue prossime guide'), body = document.createElement('div'); body.className = 'ag'; body.textContent = 'Caricamento…'; box.appendChild(body);
+    gistOpen(q, 'Le prossime guide non sono disponibili.').then(function(s){
+      var o = null; try{ o = JSON.parse(s); }catch(e){}
+      var t = o && typeof o.text === 'string' ? o.text : s;
+      t = t.replace(/^LE TUE PROSSIME GUIDE\n[^\n]*\n+/, '');
+      var k = t.indexOf('\n\nAggiornato ');
+      body.textContent = k >= 0 ? t.slice(0, k) : t;
+      if(k >= 0){ var sm = document.createElement('small'); sm.textContent = t.slice(k + 2); body.appendChild(sm); }
+    }).catch(function(e){ body.textContent = typeof e === 'string' ? e : 'Le prossime guide non sono raggiungibili ora: riprova tra poco.'; });
+  }
+  // scarica e decifra un Gist «id.chiave[.proprietario]»
+  function gistOpen(h, gone){
+    var p = h.split('.'), own = p[2] || 'miglios';
+    if(!/^[0-9a-f]{20,40}$/.test(p[0]) || !/^[\w-]{22}$/.test(p[1] || '') || !/^[\w-]+$/.test(own)) return Promise.reject('Link non valido: inquadra di nuovo il codice QR.');
+    return fetch('https://gist.githubusercontent.com/' + own + '/' + p[0] + '/raw/m.txt?t=' + Date.now(), { cache: 'no-store' }).then(function(r){
+      if(r.status === 404) throw gone;
+      if(!r.ok) throw 'Non raggiungibile ora: riprova tra poco.';
       return r.text();
     }).then(function(t){
       var d = bytes(t);
       return crypto.subtle.importKey('raw', bytes(p[1]), 'AES-GCM', false, ['decrypt']).then(function(k){
         return crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.subarray(0, 12) }, k, d.subarray(12));
-      }).then(function(b){ render(new TextDecoder().decode(b)); });
-    }).catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
+      }).then(function(b){ return new TextDecoder().decode(b); });
+    });
+  }
+  function load(){
+    document.querySelectorAll('main + main').forEach(function(x){ x.remove(); });
+    el.className = ''; el.textContent = 'Caricamento…';
+    gistOpen(location.hash.slice(1), 'Questo messaggio non è più disponibile.').then(render)
+      .catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
   }
   addEventListener('hashchange', load);
   load();
