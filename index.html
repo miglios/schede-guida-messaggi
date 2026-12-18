@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://gist.githubusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://api.github.com https://gist.githubusercontent.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>La tua guida</title>
 <style>
@@ -92,7 +92,7 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
     }
     var tx = typeof o.text === 'string' ? o.text : '';
     // testo spento dall'istruttore: resta solo il resto (tavole, tappe, prossime guide)
-    if(!tx.trim() && (o.ms || o.ag || (Array.isArray(o.att) && o.att.length))) el.style.display = 'none';
+    if(!tx.trim() && (o.ms || o.ag || o.es || (Array.isArray(o.att) && o.att.length))) el.style.display = 'none';
     else show(tx);
     var prev = el;
     (Array.isArray(o.att) ? o.att : []).forEach(function(a){
@@ -101,8 +101,15 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
       prev.parentNode.insertBefore(box, prev.nextSibling); prev = box;
       pic(box, typeof a.t === 'string' ? a.t : '', a.img);
     });
+    esame(o.es);
     tappe(o.ms);
     prossime(o.ag);
+  }
+  // appunti per l'esame (scheda dell'esaminatore, senza nomi): { t: titolo, x: testo }
+  function esame(es){
+    if(!es || typeof es.x !== 'string' || !es.x) return;
+    var box = addBox(typeof es.t === 'string' && es.t ? es.t : 'Appunti per il tuo esame di guida'), body = document.createElement('div');
+    body.className = 'ag es'; body.textContent = es.x; box.appendChild(body);
   }
   // un riquadro in fondo alla pagina
   function addBox(t){
@@ -144,7 +151,16 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
   function gistOpen(h, gone){
     var p = h.split('.'), own = p[2] || 'miglios';
     if(!/^[0-9a-f]{20,40}$/.test(p[0]) || !/^[\w-]{22}$/.test(p[1] || '') || !/^[\w-]+$/.test(own)) return Promise.reject('Link non valido: inquadra di nuovo il codice QR.');
-    return fetch('https://gist.githubusercontent.com/' + own + '/' + p[0] + '/raw/m.txt?t=' + Date.now(), { cache: 'no-store' }).then(function(r){
+    var raw = 'https://gist.githubusercontent.com/' + own + '/' + p[0] + '/raw/m.txt?t=' + Date.now();
+    // prima chiede a GitHub l'ultima versione salvata (l'indirizzo «raw» senza versione può restare vecchio per qualche minuto)
+    return fetch('https://api.github.com/gists/' + p[0], { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } }).then(function(r){
+      if(r.status === 404) throw gone;
+      return r.ok ? r.json() : null;
+    }).catch(function(e){ if(e === gone) throw e; return null; }).then(function(j){
+      var f = j && j.files && j.files['m.txt'], u = f && typeof f.raw_url === 'string' ? f.raw_url : '';
+      if(u.indexOf('https://gist.githubusercontent.com/') !== 0) u = raw;
+      return fetch(u, { cache: 'no-store' });
+    }).then(function(r){
       if(r.status === 404) throw gone;
       if(!r.ok) throw 'Non raggiungibile ora: riprova tra poco.';
       return r.text();
