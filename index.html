@@ -36,6 +36,9 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
 .ag{ white-space:pre-wrap; }
 .ag small{ display:block; margin-top:10px; font-size:14px; opacity:.7; }
 @media (prefers-color-scheme:dark){ main a{ color:#7FB0FF; } }
+main.av{ white-space:pre-wrap; background:#FFF7E0; border-color:#F5B700; color:#5A3B00; font-weight:700; }
+main.av b{ display:block; font-size:19px; font-weight:900; margin-bottom:4px; }
+@media (prefers-color-scheme:dark){ main.av{ background:#3A2E0A; border-color:#C99400; color:#FFE7A3; } }
 </style>
 </head>
 <body>
@@ -90,6 +93,7 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
       pic(el, o.t, o.img);
       return;
     }
+    avviso(o.av);
     var tx = typeof o.text === 'string' ? o.text : '';
     // testo spento dall'istruttore: resta solo il resto (tavole, tappe, prossime guide)
     if(!tx.trim() && (o.ms || o.ag || o.es || (Array.isArray(o.att) && o.att.length))) el.style.display = 'none';
@@ -104,6 +108,14 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
     esame(o.es);
     tappe(o.ms);
     prossime(o.ag);
+  }
+  // avviso dell'autoscuola (es. saldo del conto guide), in evidenza sopra il messaggio: testo semplice
+  function avviso(av){
+    if(typeof av !== 'string' || !av.trim()) return;
+    var box = document.createElement('main'); box.className = 'av';
+    var b = document.createElement('b'); b.textContent = 'Promemoria'; box.appendChild(b);
+    box.appendChild(document.createTextNode(av));
+    el.parentNode.insertBefore(box, el);
   }
   // appunti per l'esame (scheda dell'esaminatore, senza nomi): { t: titolo, x: testo }
   function esame(es){
@@ -172,7 +184,7 @@ main.box h2{ margin:0 0 12px; font-size:20px; font-weight:900; }
     });
   }
   function load(){
-    document.querySelectorAll('main + main').forEach(function(x){ x.remove(); });
+    document.querySelectorAll('main.av, main + main:not(#m)').forEach(function(x){ x.remove(); });
     el.className = ''; el.style.display = ''; el.textContent = 'Caricamento…';
     gistOpen(location.hash.slice(1), 'Questo messaggio non è più disponibile.').then(render)
       .catch(function(e){ el.textContent = typeof e === 'string' ? e : 'Non riesco ad aprire il messaggio: controlla la connessione e riprova.'; });
